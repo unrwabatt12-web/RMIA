@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="AI-powered tuberculosis detection and medical image analysis system for automated triage estimation">
+    <meta name="theme-color" content="#0d9488" />
+
+    <!-- Memory and performance hints -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+    <meta http-equiv="Pragma" content="no-cache" />
+    <meta http-equiv="Expires" content="0" />
+
+    <!-- Preload critical fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=DM+Serif+Display:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- DNS Prefetch for API endpoints -->
+    <link rel="dns-prefetch" href="http://localhost:5000" />
+
+    <title>RwandaTB AI Medical Image Analysis & TB Triage</title>
+
+    <style>
+      *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: 'DM Sans', system-ui, sans-serif;
+        background: #f8fafc;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        text-rendering: optimizeLegibility;
+      }
+      img, picture, video, canvas, svg { display: block; max-width: 100%; }
+
+      /* ── Page Loader ───────────────────────────────────────────── */
+      #app-loader {
+        position: fixed; inset: 0; z-index: 9999;
+        display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        background: linear-gradient(135deg, #021020 0%, #042a3a 50%, #0a4a3a 100%);
+        transition: opacity 0.6s ease;
+        overflow: hidden;
+      }
+      #app-loader.hidden { opacity: 0; pointer-events: none; }
+
+      #app-loader::before {
+        content: '';
+        position: absolute; inset: 0;
+        background-image:
+          linear-gradient(rgba(13,148,136,0.07) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(13,148,136,0.07) 1px, transparent 1px);
+        background-size: 48px 48px;
+        animation: grid-drift 20s linear infinite;
+      }
+      #app-loader::after {
+        content: '';
+        position: absolute;
+        width: 600px; height: 600px;
+        background: radial-gradient(circle, rgba(13,148,136,0.15) 0%, transparent 70%);
+        border-radius: 50%;
+        animation: pulse-glow 3s ease-in-out infinite;
+      }
+      @keyframes grid-drift { to { background-position: 48px 48px; } }
+      @keyframes pulse-glow { 0%,100%{transform:scale(1);opacity:.6} 50%{transform:scale(1.2);opacity:1} }
+
+      .loader-badge {
+        position: relative; z-index: 2;
+        width: 80px; height: 80px;
+        border-radius: 22px;
+        background: linear-gradient(135deg, #0d9488, #0ea5e9);
+        display: flex; align-items: center; justify-content: center;
+        margin-bottom: 28px;
+        box-shadow: 0 0 0 1px rgba(13,148,136,0.4), 0 0 40px rgba(13,148,136,0.35), 0 20px 60px rgba(0,0,0,0.5);
+        animation: badge-float 3s ease-in-out infinite;
+      }
+      @keyframes badge-float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+      .loader-badge svg { width: 40px; height: 40px; filter: drop-shadow(0 0 12px rgba(255,255,255,0.4)); }
+      .loader-badge::before, .loader-badge::after {
+        content: '';
+        position: absolute;
+        border-radius: 50%;
+        border: 1.5px solid rgba(13,148,136,0.5);
+        animation: ring-expand 2.4s ease-out infinite;
+      }
+      .loader-badge::before { width: 110px; height: 110px; animation-delay: 0s; }
+      .loader-badge::after  { width: 145px; height: 145px; animation-delay: 0.8s; }
+      @keyframes ring-expand { 0%{transform:scale(0.85);opacity:.8} 100%{transform:scale(1.1);opacity:0} }
+
+      .loader-brand {
+        position: relative; z-index: 2;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 1.5rem; font-weight: 700;
+        color: #ffffff; letter-spacing: -0.03em;
+        margin-bottom: 6px;
+        animation: fade-up 0.7s ease both;
+      }
+      .loader-brand span { color: #2dd4bf; }
+
+      .loader-sub {
+        position: relative; z-index: 2;
+        font-family: 'DM Sans', sans-serif;
+        font-size: 0.78rem; font-weight: 500;
+        color: rgba(255,255,255,0.45);
+        letter-spacing: 0.12em; text-transform: uppercase;
+        margin-bottom: 48px;
+        animation: fade-up 0.7s 0.1s ease both;
+      }
+      .loader-bar-wrap {
+        position: relative; z-index: 2;
+        width: 220px; height: 3px;
+        background: rgba(255,255,255,0.08);
+        border-radius: 99px; overflow: hidden;
+        margin-bottom: 20px;
+        animation: fade-up 0.7s 0.2s ease both;
+      }
+      .loader-bar {
+        height: 100%; width: 0%;
+        background: linear-gradient(90deg, #0d9488, #0ea5e9, #2dd4bf);
+        border-radius: 99px;
+        background-size: 200% 100%;
+        animation: bar-fill 1.8s cubic-bezier(0.4,0,0.2,1) 0.3s forwards,
+                   bar-shimmer 1.5s linear 0.3s infinite;
+      }
+      @keyframes bar-fill    { to { width: 100%; } }
+      @keyframes bar-shimmer { to { background-position: 200% 0; } }
+
+      .loader-status {
+        position: relative; z-index: 2;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.7rem; font-weight: 400;
+        color: rgba(13,148,136,0.8); letter-spacing: 0.04em;
+        animation: fade-up 0.7s 0.3s ease both, status-blink 1.8s 0.5s ease-in-out infinite;
+      }
+      @keyframes status-blink { 0%,100%{opacity:.5} 50%{opacity:1} }
+
+      .loader-particle {
+        position: absolute; z-index: 1;
+        width: 3px; height: 3px; border-radius: 50%;
+        background: rgba(13,148,136,0.7);
+        animation: particle-rise linear infinite;
+      }
+      @keyframes particle-rise {
+        0%  { transform:translateY(110vh) scale(0); opacity:0; }
+        10% { opacity:1; }
+        90% { opacity:.5; }
+        100%{ transform:translateY(-10vh) scale(1.5); opacity:0; }
+      }
+      .loader-version {
+        position: absolute; bottom: 24px; right: 28px; z-index: 2;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.65rem; color: rgba(255,255,255,0.2); letter-spacing: 0.05em;
+      }
+      .loader-flag {
+        position: absolute; bottom: 24px; left: 28px; z-index: 2;
+        font-size: 0.7rem; color: rgba(255,255,255,0.25);
+        font-family: 'DM Sans', sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+      }
+      @keyframes fade-up { from{opacity:0;transform:translateY(14px)} to{opacity:1;transform:translateY(0)} }
+    </style>
+  </head>
+  <body>
+    <!-- ── Page loader shown until React hydrates ── -->
+    <div id="app-loader">
+
+      <!-- Floating particles -->
+      <div class="loader-particle" style="left:8%;  animation-duration:7s;  animation-delay:0s;"></div>
+      <div class="loader-particle" style="left:18%; animation-duration:9s;  animation-delay:1.2s;"></div>
+      <div class="loader-particle" style="left:32%; animation-duration:6s;  animation-delay:0.4s;"></div>
+      <div class="loader-particle" style="left:55%; animation-duration:11s; animation-delay:2s;"></div>
+      <div class="loader-particle" style="left:68%; animation-duration:8s;  animation-delay:0.8s;"></div>
+      <div class="loader-particle" style="left:80%; animation-duration:10s; animation-delay:3s;"></div>
+      <div class="loader-particle" style="left:92%; animation-duration:7.5s;animation-delay:1.5s;"></div>
+
+      <!-- Logo badge with lung/activity SVG -->
+      <div class="loader-badge">
+        <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Heartbeat line -->
+          <polyline points="2,20 8,20 11,12 14,28 17,16 20,20 38,20"
+            stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+
+      <!-- Brand -->
+      <p class="loader-brand"> Rwanda <span> TB </span> AI </p>
+      <p class="loader-sub">Medical Image Analysis &amp; Triage</p>
+
+      <!-- Progress bar -->
+      <div class="loader-bar-wrap">
+        <div class="loader-bar"></div>
+      </div>
+
+      <!-- Status -->
+      <p class="loader-status" id="loader-status">Initializing system...</p>
+
+      <!-- Corner labels -->
+      <span class="loader-flag">🇷🇼 &nbsp;Rwanda</span>
+      <span class="loader-version">v2.0.0</span>
+    </div>
+
+    <div id="root"></div>
+
+    <script>
+      // Cycle status messages while loading
+      const messages = [
+        'Initializing system...',
+        'Loading AI model...',
+        'Connecting to database...',
+        'Preparing interface...',
+        'Almost ready...',
+      ];
+      let idx = 0;
+      const statusEl = document.getElementById('loader-status');
+      const msgInterval = setInterval(() => {
+        idx = (idx + 1) % messages.length;
+        if (statusEl) statusEl.textContent = messages[idx];
+      }, 900);
+
+      // Hide loader once React mounts
+      document.addEventListener('DOMContentLoaded', () => {
+        const loader = document.getElementById('app-loader');
+        setTimeout(() => {
+          clearInterval(msgInterval);
+          if (statusEl) statusEl.textContent = 'Ready.';
+          setTimeout(() => { if (loader) loader.classList.add('hidden'); }, 300);
+        }, 800);
+      });
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>
